@@ -1,0 +1,25 @@
+# CD half of the pipeline (course section 21_03): Argo CD watches this repo and
+# keeps the UI release in the cluster equal to src/ui/chart + values-ui.yaml.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ui
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/avikal06/retail-store-eks-devops.git # CHANGED from the instructor's repo
+    targetRevision: main
+    path: src/ui/chart
+    helm:
+      valueFiles:
+        - values-ui.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: default
+  syncPolicy:
+    automated:
+      prune: true    # delete resources that were removed from Git
+      selfHeal: true # undo manual changes made in the cluster
+    syncOptions:
+      - CreateNamespace=true

@@ -1,0 +1,45 @@
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: ondemand-nodepool
+spec:
+  template:
+    spec:
+      nodeClassRef:
+        group: karpenter.k8s.aws
+        kind: EC2NodeClass
+        name: default-ec2nodeclass
+      # No taints for now (you can add later)
+      taints: []
+      startupTaints: []
+      # Node selection logic
+      requirements:
+        - key: kubernetes.io/arch
+          operator: In
+          values: ["amd64"]
+        - key: kubernetes.io/os
+          operator: In
+          values: ["linux"]    
+        # Default = on-demand: If not specified, capacity type defaults to on-demand
+        # Explicitly specify on-demand (best practice)
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values: ["on-demand"]          
+        # CHANGED: the course allowed families t3/t3a (plus t2/c5a/c6a on Spot)
+        # in sizes medium and large. None of those can be launched on an AWS
+        # free-plan account, so the pool lists the two eligible types exactly.
+        - key: node.kubernetes.io/instance-type
+          operator: In
+          values: ["c7i-flex.large", "m7i-flex.large"]
+        # Must match the AZs where your EKS cluster has subnets configured
+        # Karpenter can only launch nodes in AZs with configured VPC subnets
+        - key: topology.kubernetes.io/zone
+          operator: In
+          values: ["us-east-1a", "us-east-1b", "us-east-1c"]  
+  # Cluster-wide max scaling limit
+  limits:
+    cpu: "4" # CHANGED from 50: the account quota is 5 vCPUs per capacity type, so at most 2 two-vCPU nodes
+  # Recommended disruption settings
+  disruption:
+    consolidationPolicy: WhenEmptyOrUnderutilized
+    consolidateAfter: 30s  # How long to wait before consolidating

@@ -1,0 +1,8 @@
+# Terraform: never commit state or provider binaries
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+# keep .terraform.lock.hcl committed so provider versions are reproducible
+.DS_Store

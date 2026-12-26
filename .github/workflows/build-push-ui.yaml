@@ -1,0 +1,69 @@
+name: Build and Push UI Service to ECR
+
+# CI half of the pipeline (course section 21):
+#   push to main under src/ui/src  ->  build image  ->  push to Amazon ECR
+#   ->  write the new image tag into the Helm values file  ->  Argo CD deploys it.
+#
+# CHANGED from the course:
+#   - the IAM role ARN comes from a repository variable instead of being
+#     hardcoded with the instructor's account ID
+#   - the image is built once and tagged twice (the course built it twice)
+#   - manual trigger added (workflow_dispatch)
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "src/ui/src/**"
+  workflow_dispatch:
+
+permissions:
+  id-token: write # lets the job ask GitHub for an OIDC token (no stored AWS keys)
+  contents: write # lets the job commit the new image tag back to this repo
+
+env:
+  AWS_REGION: us-east-1
+  ECR_REPOSITORY: retail-store/ui
+
+concurrency:
+  group: build-push-ui
+  cancel-in-progress: false
+
+jobs:
+  build-and-push-ui:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build once, tag twice, push
+        id: build
+        run: |
+          SHA_TAG="sha-${GITHUB_SHA::7}"
+          IMAGE_BASE="${{ steps.login-ecr.outputs.registry }}/${ECR_REPOSITORY}"
+          docker build -t "$IMAGE_BASE:$SHA_TAG" -t "$IMAGE_BASE:latest" src/ui
+          docker push "$IMAGE_BASE:$SHA_TAG"
+          docker push "$IMAGE_BASE:latest"
+          echo "sha_tag=$SHA_TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Write the new image tag into the Helm values file
+        run: |
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          sed -i "s|^  tag: .*|  tag: ${{ steps.build.outputs.sha_tag }}|" src/ui/chart/values-ui.yaml
+          git diff --quiet || (
+            git add src/ui/chart/values-ui.yaml
+            git commit -m "Update UI image tag to ${{ steps.build.outputs.sha_tag }}"
+            git pull --rebase origin main
+            git push origin main
+          )
