@@ -79,13 +79,24 @@ The first account never activated, so the project runs on a second account
 | 23 | NodePool `limits.cpu` 8 -> 4 | `k8s/karpenter/02_nodepool_ondemand.yaml`, `03_nodepool_spot.yaml` | Keeps Karpenter inside the 5-vCPU quota (two 2-vCPU nodes). |
 | 24 | Change 11 undone: app pods select `spot` again, as in the course | `helm-values/values-*.yaml` | On-demand quota is used up by the managed nodes; Spot has its own quota. |
 
+## CI/CD changes (course section 21)
+
+| # | Change | Where | Why |
+|---|---|---|---|
+| 25 | IAM role ARN read from the repository variable `AWS_ROLE_ARN` | `.github/workflows/build-push-ui.yaml` | The course hardcodes the instructor's account ID and role. |
+| 26 | Image built once and tagged twice | same file | The course runs `docker build` once per tag. |
+| 27 | Role trust limited to the `main` branch of this repo, using GitHub's immutable subject (owner ID and repo ID), with an audience check | `cicd/iam/github-oidc-trust-policy.json` | The course trusts every branch and tag of the repo (`repo:...:*`). New repositories also issue the ID-based subject, so the name-only form is rejected. |
+| 28 | Role permissions limited to pushing to the one ECR repository | `cicd/iam/github-ecr-push-policy.json` | Least privilege. |
+| 29 | Argo CD Application points at this repo; ExternalDNS hostname annotation removed from the UI chart values | `argocd/application-ui.yaml`, `src/ui/chart/values-ui.yaml` | No custom domain on this account. |
+| 30 | Only the Spot NodePool is applied | `k8s/karpenter/03_nodepool_spot.yaml` | The on-demand quota is used by the managed node group. `02_nodepool_ondemand.yaml` is kept for accounts with more quota. |
+
 ### Not copied
 
 - The course's create and destroy scripts. They run every step with
   `-auto-approve`. Running the steps one at a time is the point of the exercise.
 - `env/dev.tfvars`, `staging.tfvars`, `prod.tfvars` in the EKS project. They
   name instance types this account cannot launch and are never loaded by default.
-- Section 21 (CI/CD). It goes into a separate GitHub repo in a later phase.
+- Section 21's helper scripts (`git-push.sh`, `update-ui-home-html.sh`). The UI source, chart and workflow are in this repo.
 
 ## Known issues left as they are (for the "beyond the course" list)
 
@@ -100,4 +111,8 @@ The first account never activated, so the project runs on a second account
 ## Verification done so far
 
 `terraform validate` passes in all six projects and every YAML file parses.
-Nothing has been applied to AWS yet.
+
+On 26 to 27 December 2026 the whole stack was applied to AWS (113 Terraform
+resources), the five services ran behind the load balancer, a UI change was
+shipped through GitHub Actions and Argo CD, and everything was destroyed
+afterwards. `docs/images` holds the evidence.

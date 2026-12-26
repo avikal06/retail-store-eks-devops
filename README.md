@@ -32,6 +32,24 @@ Observability: OpenTelemetry (ADOT) collectors -> X-Ray, CloudWatch Logs,
                Amazon Managed Service for Prometheus
 ```
 
+![Architecture](docs/images/00-architecture.png)
+
+## What was run
+
+The stack was applied to AWS, tested and destroyed in one sitting. The images
+below are from that run. Terminal-style images are renderings of real command
+output with the AWS account ID masked.
+
+| | |
+|---|---|
+| Store served through the load balancer | ![home](docs/images/01-shop-home.jpg) |
+| Nodes, pods, Ingress, autoscalers | ![cluster](docs/images/04-eks-cluster-nodes-pods.png) |
+| Karpenter adding a Spot node for Pending pods | ![karpenter](docs/images/05-karpenter-spot-scale-out.png) |
+| Pod Identity and Secrets Manager | ![security](docs/images/06-pod-identity-secrets.png) |
+| Traces, logs and metrics | ![observability](docs/images/07-observability-otel.png) |
+| GitHub Actions, ECR, Argo CD | ![cicd](docs/images/09-cicd-actions-ecr-argocd.png) |
+| A UI change shipped by the pipeline | ![before and after](docs/images/10-pipeline-before-after.png) |
+
 ## Layout
 
 | Path | What it holds |
@@ -53,8 +71,8 @@ Observability: OpenTelemetry (ADOT) collectors -> X-Ray, CloudWatch Logs,
 ## Order of deployment
 
 1. `terraform apply` in `terraform/00_state_bucket` through `05_dataplane`, in order
-2. `kubectl apply -f k8s/karpenter/`
-3. `helm-values/00-fill-endpoints.sh`, then `helm-values/02-install-retail-apps.sh`
+2. `kubectl apply -f k8s/karpenter/01_ec2nodeclass.yaml -f k8s/karpenter/03_nodepool_spot.yaml`
+3. `helm-values/00-fill-endpoints.sh`, then `helm-values/02-install-retail-apps.sh` (skip the UI step when Argo CD deploys it)
 4. `otel/00-fill-amp-workspace.sh`, then `kubectl apply -f otel/`
 5. Install Argo CD, then `kubectl apply -f argocd/application-ui.yaml`
 
