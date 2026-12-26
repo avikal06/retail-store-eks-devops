@@ -8,7 +8,7 @@
 image:
   repository: 019418280258.dkr.ecr.us-east-1.amazonaws.com/retail-store/ui
   pullPolicy: IfNotPresent
-  tag: sha-a6dd629
+  tag: sha-4334da9
 
 # ----------------------------------------------------------------------------
 # APPLICATION CONFIGURATION
